@@ -89,8 +89,7 @@ jobs:
           deb.debian.org cdn-fastly.deb.debian.org ftp.debian.org security.debian.org
           mirrors.fedoraproject.org download.fedoraproject.org dl.fedoraproject.org
           dl-cdn.alpinelinux.org
-          api.snapcraft.io dashboard.snapcraft.io login.ubuntu.com
-          storage.snapcraftcontent.com '*.cdn.snapcraftcontent.com'
+          api.snapcraft.io storage.snapcraftcontent.com '*.cdn.snapcraftcontent.com'
         )
         CAROOT="${PROXY_DIR}" mkcert \
           -cert-file "${PROXY_DIR}/proxy.crt" -key-file "${PROXY_DIR}/proxy.key" \
