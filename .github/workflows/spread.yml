@@ -68,34 +68,6 @@ jobs:
       with:
         channel: stable
 
-    - name: Set up Spread
-      run: |
-        sudo snap install spread-mir-ci
-        sudo snap connect spread-mir-ci:lxd lxd:lxd
-        lxc profile set default security.privileged=true security.nesting=true
-
-        # Mock defaults to 12 loop devices
-        # https://github.com/canonical/lxd/issues/16070
-        lxc profile device add default loop-control unix-char path=/dev/loop-control
-        for i in $(seq 0 11); do
-          [ -e "/dev/loop${i}" ] || sudo mknod -m 660 "/dev/loop${i}" b 7 "${i}"
-          lxc profile device add default "loop${i}" unix-block "source=/dev/loop${i}"
-        done
-
-        # Use the Azure Ubuntu mirror
-        lxc profile set default user.user-data - <<EOF
-        #cloud-config
-        apt:
-          sources_list: |
-            Types: deb
-            URIs: http://azure.archive.ubuntu.com/ubuntu/
-            Suites: resolute resolute-updates resolute-security
-            Components: main universe
-        EOF
-
-        sudo apt-get update
-        echo "LXD_DIR=/var/snap/lxd/common/lxd" >> "$GITHUB_ENV"
-
     - name: Check out code
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       with:
@@ -138,6 +110,50 @@ jobs:
         compose-file: spread/spread-envoy.compose.yaml
         up-flags: --detach
         services-log-level: info
+
+    - name: Configure runner proxy
+      run: |
+        proxy_ca="${RUNNER_TEMP}/sbuild-proxy/ca.crt"
+        sudo install -D -m 644 "${proxy_ca}" /usr/local/share/ca-certificates/mir-sbuild-proxy.crt
+        sudo update-ca-certificates
+
+        {
+          echo "http_proxy=${MIR_SBUILD_PROXY_URL}"
+          echo "https_proxy=${MIR_SBUILD_PROXY_URL}"
+          echo "no_proxy=localhost,127.0.0.1,::1"
+          echo "HTTP_PROXY=${MIR_SBUILD_PROXY_URL}"
+          echo "HTTPS_PROXY=${MIR_SBUILD_PROXY_URL}"
+          echo "NO_PROXY=localhost,127.0.0.1,::1"
+        } >> "$GITHUB_ENV"
+        sudo snap set system proxy.http="${MIR_SBUILD_PROXY_URL}" proxy.https="${MIR_SBUILD_PROXY_URL}"
+
+    - name: Set up Spread
+      run: |
+        sudo snap install spread-mir-ci
+        sudo snap connect spread-mir-ci:lxd lxd:lxd
+        lxc profile set default security.privileged=true security.nesting=true
+
+        # Mock defaults to 12 loop devices
+        # https://github.com/canonical/lxd/issues/16070
+        lxc profile device add default loop-control unix-char path=/dev/loop-control
+        for i in $(seq 0 11); do
+          [ -e "/dev/loop${i}" ] || sudo mknod -m 660 "/dev/loop${i}" b 7 "${i}"
+          lxc profile device add default "loop${i}" unix-block "source=/dev/loop${i}"
+        done
+
+        # Use the Azure Ubuntu mirror
+        lxc profile set default user.user-data - <<EOF
+        #cloud-config
+        apt:
+          sources_list: |
+            Types: deb
+            URIs: http://azure.archive.ubuntu.com/ubuntu/
+            Suites: resolute resolute-updates resolute-security
+            Components: main universe
+        EOF
+
+        sudo apt-get update
+        echo "LXD_DIR=/var/snap/lxd/common/lxd" >> "$GITHUB_ENV"
 
     - name: Set up CCache
       id: setup-ccache
