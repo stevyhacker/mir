@@ -111,6 +111,27 @@ static_resources:
               - &deny
                 match: {prefix: "/"}
                 direct_response: {status: 403}
+            - name: snap_store
+              domains: &snap_store
+              - api.snapcraft.io
+              - api.snapcraft.io:443
+              - dashboard.snapcraft.io
+              - dashboard.snapcraft.io:443
+              - login.ubuntu.com
+              - login.ubuntu.com:443
+              - storage.snapcraftcontent.com
+              - storage.snapcraftcontent.com:443
+              - "*.cdn.snapcraftcontent.com"
+              - "*.cdn.snapcraftcontent.com:443"
+              routes:
+              - match: *https_connect
+                route:
+                  cluster: interception
+                  timeout: 0s
+                  idle_timeout: 0s
+                  upgrade_configs: *connect_upgrade
+              - *deny_connect
+              - *deny
             - name: passthrough
               domains: ["*"]
               routes:
@@ -157,6 +178,22 @@ static_resources:
           route_config:
             name: decrypted
             virtual_hosts:
+            - name: snap_store
+              domains: *snap_store
+              routes:
+              - match:
+                  prefix: "/"
+                  headers:
+                  - name: ":method"
+                    string_match: {safe_regex: {regex: "GET|HEAD|POST"}}
+                  - name: ":authority"
+                    string_match: {safe_regex: {regex: "[^:]+(:443)?"}}
+                route:
+                  cluster: https_mirrors
+                  timeout: 0s
+                  idle_timeout: 150s
+                  retry_policy: *retries
+              - *deny
             - name: mirrors
               domains: *mirrors
               routes:
