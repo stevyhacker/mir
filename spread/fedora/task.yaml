@@ -6,6 +6,11 @@ kill-timeout: 60m
 execute: |
     echo "defaultyes=True" >> /etc/dnf/dnf.conf
 
+    if [ -n "${SBUILD_PROXY_URL:-}" ] && ! command -v update-ca-trust > /dev/null; then
+        dnf install ca-certificates
+    fi
+    proxy_ca_directory=/etc/pki/ca-trust/source/anchors
+    proxy_update_ca=update-ca-trust
     source "${SPREAD_PATH}/spread/setup-proxy.sh"
 
     TEST_PKGS=(
